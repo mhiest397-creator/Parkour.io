@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Parkour.io</title>
+<style>
+body{
+    margin:0;
+    background:#2b19b3;
+    color:white;
+    font-family:Arial;
+    text-align:center;
+}
+
+#menu{
+    margin-top:100px;
+}
+
+canvas{
+    background:#87CEEB;
+    border:3px solid white;
+    display:none;
+    margin:auto;
+}
+
+button,select{
+    padding:10px;
+    font-size:18px;
+    margin: 10px;
+}
+#dragonLogo{
+    width:500px;
+    display:block;
+    margin:20px auto;
+}
+mobileControls{
+    margin-top:10px;
+}
+
+mobileControls button{
+    font-size:30px;
+    padding:15px;
+    margin:5px;
+}
+</style>
+</head>
+<body>
+
+<div id="menu">
+    <h1>Parkour.io</h1>
+    <img src="2126926-2048x1229-desktop-hd-ice-dragon-wallpaper.jpg" id="dragonLogo" alt="Dragon">
+
+    <label>Select Character:</label>
+    <select id="character">
+        <option value="red">Runner</option>
+        <option value="blue">Ninja</option>
+        <option value="green">Robot</option>
+    </select>
+
+    <br>
+
+    <button id="startBtn">Start Game</button>
+</div>
+
+<canvas id="game" width="900" height="500"></canvas>
+
+<div id="mobileControls">
+    <button id="leftBtn">⬅️</button>
+    <button id="jumpBtn">⬆️</button>
+    <button id="rightBtn">➡️</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const dragon1 = new Image();
+dragon1.src = "dragon1.jpeg";
+
+const dragon2 = new Image();
+dragon2.src = "dragon2.jpeg";
+
+const dragon3 = new Image();
+dragon3.src = "dragon3.jpeg";
+
+const dragon4 = new Image();
+dragon4.src = "dragon4.jpeg";
+
+// ADD MUSIC HERE
+const bgMusic = new Audio("butterfly_song_rhyme.mp3");
+bgMusic.loop = true;
+bgMusic.volume = 0.5;
+
+let wingFrame = 0;
+let currentLevel = 1;
+
+let coins = [];
+let score = 0;
+let enemies = [];
+
+const player = {
+    x:50,
+    y:400,
+    w:50,
+    h:50,
+    vx:0,
+    vy:0,
+    speed:5,
+    jump:12,
+    grounded:false,
+    color:"red"
+};
+
+const keys = {};
+
+document.addEventListener("keydown", e=>{
+    keys[e.key]=true;
+});
+
+document.addEventListener("keyup", e=>{
+    keys[e.key]=false;
+});
+
+document.getElementById("leftBtn").ontouchstart = ()=> keys["ArrowLeft"] = true;
+document.getElementById("leftBtn").ontouchend = ()=> keys["ArrowLeft"] = false;
+
+document.getElementById("rightBtn").ontouchstart = ()=> keys["ArrowRight"] = true;
+document.getElementById("rightBtn").ontouchend = ()=> keys["ArrowRight"] = false;
+
+document.getElementById("jumpBtn").ontouchstart = ()=> keys[" "] = true;
+document.getElementById("jumpBtn").ontouchend = ()=> keys[" "] = false;
+
+document.getElementById("startBtn").onclick = ()=>{
+    player.color =
+        document.getElementById("character").value;
+
+    document.getElementById("menu").style.display="none";
+    canvas.style.display="block";
+
+    bgMusic.play();
+
+    loadLevel(currentLevel);
+    gameLoop();
+};
+
+let platforms = [];
+let finish = {};
+
+function loadLevel(level){
+
+    player.x = 50;
+    player.y = 400;
+
+    platforms = [];
+
+    //COINS
+    coins = [];
+
+    for(let i=0;i<level+3;i++){
+    coins.push({
+        x:200 + i*120,
+        y:250
+    });
+}
+   //ENEMIES
+    enemies = [];
+
+    for(let i=0;i<level;i++){
+    enemies.push({
+        x:300+i*150,
+        y:430,
+        w:40,
+        h:40,
+        dir:1
+    });
+}
+
+    // Ground
+    platforms.push({
+        x:0,
+        y:470,
+        w:900,
+        h:30
+    });
+
+    // Generate level layout
+    for(let i=0;i<level+4;i++){
+        platforms.push({
+            x:150 + i*120,
+            y:350 - (i%3)*60,
+            w:80,
+            h:15
+        });
+    }
+
+    finish = {
+        x:150 + (level+3)*120,
+        y:200,
+        w:40,
+        h:60
+    };
+}
+
+function update(){
+    wingFrame += 0.2;
+    player.vx = 0;
+
+    if(keys["ArrowLeft"] || keys["a"])
+        player.vx = -player.speed;
+
+    if(keys["ArrowRight"] || keys["d"])
+        player.vx = player.speed;
+
+    if((keys[" "] || keys["ArrowUp"] || keys["w"])
+        && player.grounded){
+
+        player.vy = -player.jump;
+        player.grounded = false;
+    }
+
+    player.vy += 0.6;
+
+    player.x += player.vx;
+    player.y += player.vy;
+
+    player.grounded = false;
+
+    for(let p of platforms){
+
+        if(
+            player.x < p.x+p.w &&
+            player.x+player.w > p.x &&
+            player.y < p.y+p.h &&
+            player.y+player.h > p.y
+        ){
+
+            if(player.vy > 0){
+                player.y = p.y-player.h;
+                player.vy = 0;
+                player.grounded = true;
+            }
+        }
+    }
+
+    // Fall reset
+    if(player.y > canvas.height){
+        player.x = 50;
+        player.y = 400;
+        player.vy = 0;
+    }
+
+    // Finish check
+    if(
+        player.x < finish.x+finish.w &&
+        player.x+player.w > finish.x &&
+        player.y < finish.y+finish.h &&
+        player.y+player.h > finish.y
+    ){
+
+        currentLevel++;
+
+        if(currentLevel > 50){
+            alert("Congratulations! You completed all 50 levels!");
+            location.reload();
+            return;
+        }
+
+        loadLevel(currentLevel);
+    }
+    for(let c of clouds){
+    c.x -= c.speed;
+
+    if(c.x + c.w < 0){
+        c.x = canvas.width;
+    }
+
+    // COIN COLLECTION
+    for(let i=coins.length-1;i>=0;i--){
+
+    let c = coins[i];
+
+    if(
+        player.x < c.x+20 &&
+        player.x+player.w > c.x &&
+        player.y < c.y+20 &&
+        player.y+player.h > c.y
+    ){
+        coins.splice(i,1);
+        score += 10;
+    } 
+}
+}
+    // ENEMY MOVEMENT AND COLLISION
+    for(let e of enemies){
+
+    e.x += e.dir * 2;
+
+    if(e.x < 0 || e.x > 850){
+        e.dir *= -1;
+    }
+
+    if(
+        player.x < e.x+e.w &&
+        player.x+player.w > e.x &&
+        player.y < e.y+e.h &&
+        player.y+player.h > e.y
+    ){
+        player.x = 50;
+        player.y = 400;
+        player.vy = 0;
+    }
+}
+}
+
+const clouds = [
+    {x:100,y:80,w:80,h:40,speed:0.5},
+    {x:350,y:120,w:100,h:50,speed:0.3},
+    {x:650,y:60,w:90,h:45,speed:0.4}
+];
+
+function draw(){
+
+        // Clear previous frame
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw sky background again
+    ctx.fillStyle = "#87CEEB";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "white";
+
+    for(let c of clouds){
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 20, 0, Math.PI*2);
+        ctx.arc(c.x+25, c.y-10, 25, 0, Math.PI*2);
+        ctx.arc(c.x+55, c.y, 20, 0, Math.PI*2);
+        ctx.fill();
+    
+
+}
+
+ctx.fillStyle = "white";
+
+for(let c of clouds){
+
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 20, 0, Math.PI*2);
+    ctx.arc(c.x+25, c.y-10, 25, 0, Math.PI*2);
+    ctx.arc(c.x+55, c.y, 20, 0, Math.PI*2);
+    ctx.fill();
+
+}
+
+    // Platforms
+    ctx.fillStyle="#654321";
+
+    for(let p of platforms){
+        ctx.fillRect(p.x,p.y,p.w,p.h);
+    }
+    // COINS
+    ctx.fillStyle = "yellow";
+
+    for(let c of coins){
+        ctx.beginPath();
+        ctx.arc(c.x,c.y,10,0,Math.PI*2);
+        ctx.fill();
+}
+    // ENEMIES
+    ctx.fillStyle = "red";
+
+    for(let e of enemies){
+        ctx.fillRect(e.x,e.y,e.w,e.h);
+}
+
+    // Finish flag
+    ctx.fillStyle="gold";
+    ctx.fillRect(
+        finish.x,
+        finish.y,
+        finish.w,
+        finish.h
+    );
+
+    // Dragon Player
+    let frame = Math.floor(wingFrame) % 4;
+
+    let dragon;
+
+    if(frame === 0) dragon = dragon1;
+    if(frame === 1) dragon = dragon2;
+    if(frame === 2) dragon = dragon3;
+    if(frame === 3) dragon = dragon4;
+
+ctx.drawImage(
+    dragon,
+    player.x,
+    player.y,
+    60,
+    60
+);
+
+    ctx.fillStyle="black";
+    ctx.font="24px Arial";
+    ctx.fillText(
+        "Level: "+currentLevel+"/50",
+        20,
+        35
+    );
+    ctx.fillText("Score: " + score,
+     20,
+     70
+);
+}
+
+function gameLoop(){
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
